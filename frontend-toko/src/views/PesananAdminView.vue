@@ -9,6 +9,7 @@ const produks = ref([])
 const loading = ref(true)
 const showForm = ref(false)
 const isEdit = ref(false)
+const selectedPesanan = ref(null)
 const searchQuery = ref('')
 const statusFilter = ref('semua')
 const statuses = [
@@ -104,7 +105,25 @@ const openEditForm = (pesanan) => {
   showForm.value = true
 }
 
+const openDetail = (pesanan) => {
+  selectedPesanan.value = pesanan
+}
+
+const closeDetail = () => {
+  selectedPesanan.value = null
+}
+
 const addItem = () => form.value.items.push(emptyItem())
+
+const availableProduks = (index) => {
+  const selectedProductIds = form.value.items
+    .filter((_, itemIndex) => itemIndex !== index)
+    .map((item) => item.id_produk)
+
+  return produks.value.filter((produk) => !selectedProductIds.includes(produk.id))
+}
+
+const canAddItem = computed(() => form.value.items.length < produks.value.length)
 
 const removeItem = (index) => {
   if (form.value.items.length > 1) form.value.items.splice(index, 1)
@@ -207,7 +226,7 @@ onMounted(fetchData)
           <div v-for="(item, index) in form.items" :key="index" class="d-flex gap-2" style="margin-bottom: 0.75rem;">
             <select v-model="item.id_produk" class="form-control" required style="flex: 1;">
               <option disabled value="">Pilih produk</option>
-              <option v-for="produk in produks" :key="produk.id" :value="produk.id">
+              <option v-for="produk in availableProduks(index)" :key="produk.id" :value="produk.id">
                 {{ produk.nama_barang }}
               </option>
             </select>
@@ -216,7 +235,7 @@ onMounted(fetchData)
           </div>
 
           <div class="d-flex gap-2" style="margin-top: 1rem;">
-            <button type="button" @click="addItem" class="btn btn-secondary">+ Produk</button>
+            <button type="button" @click="addItem" class="btn btn-secondary" :disabled="!canAddItem">+ Produk</button>
             <button type="submit" class="btn btn-primary">Simpan</button>
             <button type="button" @click="showForm = false" class="btn btn-secondary">Batal</button>
           </div>
@@ -271,6 +290,7 @@ onMounted(fetchData)
               <td><span class="status-badge" :class="`status-${pesanan.status || 'menunggu'}`">{{ statuses.find((status) => status.value === (pesanan.status || 'menunggu'))?.label }}</span></td>
               <td class="text-right">
                 <div class="d-flex gap-2 action-buttons">
+                  <button @click="openDetail(pesanan)" class="btn btn-secondary action-button">Detail</button>
                   <button @click="openEditForm(pesanan)" class="btn btn-secondary action-button">Edit</button>
                   <button @click="hapusPesanan(pesanan.id)" class="btn btn-danger action-button">Hapus</button>
                 </div>
@@ -281,6 +301,39 @@ onMounted(fetchData)
             </tr>
           </tbody>
         </table>
+      </div>
+
+      <div v-if="selectedPesanan" class="detail-backdrop" @click.self="closeDetail">
+        <div class="glass-card detail-modal" role="dialog" aria-modal="true" aria-labelledby="detail-title">
+          <div class="d-flex justify-between align-center detail-header">
+            <h3 id="detail-title">Detail Pesanan #{{ selectedPesanan.id }}</h3>
+            <button type="button" class="btn btn-secondary detail-close" @click="closeDetail" aria-label="Tutup detail">X</button>
+          </div>
+
+          <div class="detail-meta">
+            <div><span class="detail-label">Pelanggan</span><strong>{{ selectedPesanan.pelanggan?.nama_pelanggan || '-' }}</strong></div>
+            <div><span class="detail-label">Tanggal</span><strong>{{ formatDate(selectedPesanan.tanggal) }}</strong></div>
+            <div><span class="detail-label">Status</span><span class="status-badge" :class="`status-${selectedPesanan.status || 'menunggu'}`">{{ statuses.find((status) => status.value === (selectedPesanan.status || 'menunggu'))?.label }}</span></div>
+          </div>
+
+          <div class="table-responsive">
+            <table class="detail-table">
+              <thead>
+                <tr><th>Produk</th><th class="text-center">Jumlah</th><th class="text-right">Subtotal</th></tr>
+              </thead>
+              <tbody>
+                <tr v-for="produk in selectedPesanan.produk" :key="produk.id">
+                  <td>{{ produk.nama_barang }}</td>
+                  <td class="text-center">{{ produk.pivot.jumlah }}</td>
+                  <td class="text-right">{{ formatCurrency(Number(produk.harga_barang) * Number(produk.pivot.jumlah)) }}</td>
+                </tr>
+              </tbody>
+              <tfoot>
+                <tr><th>Total</th><th class="text-center">{{ totalBarang(selectedPesanan) }}</th><th class="text-right">{{ formatCurrency(totalHarga(selectedPesanan)) }}</th></tr>
+              </tfoot>
+            </table>
+          </div>
+        </div>
       </div>
     </div>
   </AdminLayout>
@@ -317,7 +370,7 @@ onMounted(fetchData)
 }
 
 .order-actions-column {
-  width: 14%;
+  width: 20%;
 }
 
 .order-table th,
@@ -349,14 +402,78 @@ onMounted(fetchData)
 .action-buttons {
   justify-content: flex-end;
   flex-wrap: nowrap;
-  min-width: 140px;
+  width: 100%;
 }
 
 .action-button {
-  flex: 0 0 64px;
+  flex: 1 1 0;
+  min-width: 0;
   padding: 0.4rem 0.5rem;
   font-size: 0.875rem;
   white-space: nowrap;
+}
+
+.detail-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+  background: rgba(15, 23, 42, 0.72);
+}
+
+.detail-modal {
+  width: min(680px, 100%);
+  max-height: min(720px, 90vh);
+  overflow-y: auto;
+}
+
+.detail-header {
+  margin-bottom: 1.5rem;
+}
+
+.detail-close {
+  min-width: 2.5rem;
+  padding: 0.4rem 0.75rem;
+}
+
+.detail-meta {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 1rem;
+  margin-bottom: 1.5rem;
+}
+
+.detail-meta > div {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.detail-label {
+  color: var(--text-muted);
+  font-size: 0.75rem;
+  text-transform: uppercase;
+}
+
+.detail-table {
+  margin-bottom: 0;
+}
+
+.detail-table tfoot th {
+  background: transparent;
+  color: var(--text-dark);
+  font-size: 0.9rem;
+  text-transform: none;
+  letter-spacing: 0;
+}
+
+@media (max-width: 768px) {
+  .detail-meta {
+    grid-template-columns: 1fr;
+  }
 }
 
 .order-summary-grid {

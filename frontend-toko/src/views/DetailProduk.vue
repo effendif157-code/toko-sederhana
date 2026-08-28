@@ -3,6 +3,7 @@ import { ref, onMounted } from 'vue'
 import { useRoute } from 'vue-router'
 import PublicLayout from '../component/PublicLayout.vue'
 import api from '../utils/api'
+import { addToCart } from '../utils/cart'
 
 const route = useRoute()
 const produkId = route.params.id  // Ambil ID dari URL (/detail-produk/3 → id = 3)
@@ -10,6 +11,7 @@ const produkId = route.params.id  // Ambil ID dari URL (/detail-produk/3 → id 
 const produk = ref(null)
 const loading = ref(true)
 const errorMsg = ref('')
+const addedMessage = ref('')
 
 const fetchDetail = async () => {
   try {
@@ -27,6 +29,12 @@ const fetchDetail = async () => {
 onMounted(() => {
   fetchDetail()
 })
+
+const handleAddToCart = () => {
+  addToCart(produk.value)
+  addedMessage.value = 'Produk ditambahkan ke keranjang.'
+  window.setTimeout(() => { addedMessage.value = '' }, 2500)
+}
 </script>
 
 <template>
@@ -67,9 +75,10 @@ onMounted(() => {
             </p>
           </div>
 
-          <button class="btn btn-primary w-100" style="padding: 1rem; font-size: 1.1rem;" :disabled="produk.stok === 0">
+          <button @click="handleAddToCart" class="btn btn-primary w-100" style="padding: 1rem; font-size: 1.1rem;" :disabled="produk.stok === 0">
             {{ produk.stok === 0 ? 'Stok Habis' : 'Tambah ke Keranjang' }}
           </button>
+          <p v-if="addedMessage" class="cart-success">{{ addedMessage }}</p>
         </div>
       </div>
     </div>
@@ -108,6 +117,13 @@ onMounted(() => {
 
 .w-100 { width: 100%; }
 .d-inline-block { display: inline-block; }
+
+.cart-success {
+  margin-top: 0.75rem;
+  color: #10b981;
+  text-align: center;
+  font-weight: 500;
+}
 
 .spinner {
   width: 40px;

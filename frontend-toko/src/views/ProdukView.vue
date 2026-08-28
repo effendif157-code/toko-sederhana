@@ -2,10 +2,12 @@
 import { ref, onMounted } from 'vue'
 import PublicLayout from '../component/PublicLayout.vue'
 import api from '../utils/api'
+import { addToCart } from '../utils/cart'
 
 const produks = ref([])
 const loading = ref(true)
 const searchQuery = ref('')
+const addedProductId = ref(null)
 
 const fetchProduk = async () => {
   loading.value = true
@@ -31,6 +33,12 @@ const handleSearch = () => {
 onMounted(() => {
   fetchProduk()
 })
+
+const handleAddToCart = (produk) => {
+  addToCart(produk)
+  addedProductId.value = produk.id
+  window.setTimeout(() => { addedProductId.value = null }, 1800)
+}
 </script>
 
 <template>
@@ -67,6 +75,9 @@ onMounted(() => {
             <router-link :to="`/detail-produk/${produk.id}`" class="btn btn-secondary w-100" style="margin-top: 1rem;">
               Detail
             </router-link>
+            <button @click="handleAddToCart(produk)" class="btn btn-primary w-100" style="margin-top: 0.5rem;" :disabled="produk.stok === 0">
+              {{ addedProductId === produk.id ? 'Ditambahkan' : (produk.stok === 0 ? 'Stok Habis' : 'Tambah ke Keranjang') }}
+            </button>
           </div>
         </div>
       </div>

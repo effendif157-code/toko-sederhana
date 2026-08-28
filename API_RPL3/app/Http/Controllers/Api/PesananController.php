@@ -3,8 +3,10 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\Pesanan;
+use App\Models\Produk;
 use Exception;
 use Illuminate\Http\Request;
+use Illuminate\Validation\ValidationException;
 use Illuminate\Support\Facades\DB;
 
 class PesananController extends Controller
@@ -24,6 +26,8 @@ class PesananController extends Controller
                 'data'    => $pesanan,
             ], 200);
 
+        } catch (ValidationException $e) {
+            throw $e;
         } catch (Exception $e) {
 
             return response()->json([
@@ -57,6 +61,15 @@ class PesananController extends Controller
 
                 $produk = [];
                 foreach ($validated['items'] as $item) {
+                    $produkModel = Produk::whereKey($item['id_produk'])->lockForUpdate()->first();
+
+                    if ($produkModel->stok < $item['jumlah']) {
+                        throw ValidationException::withMessages([
+                            'items' => "Stok produk {$produkModel->nama_barang} tidak mencukupi.",
+                        ]);
+                    }
+
+                    $produkModel->decrement('stok', $item['jumlah']);
                     $produk[$item['id_produk']] = ['jumlah' => $item['jumlah']];
                 }
                 $pesanan->produk()->attach($produk);
@@ -73,6 +86,8 @@ class PesananController extends Controller
                 ),
             ], 201);
 
+        } catch (ValidationException $e) {
+            throw $e;
         } catch (Exception $e) {
 
             return response()->json([
@@ -106,6 +121,8 @@ class PesananController extends Controller
                 'data'   => $pesanan,
             ]);
 
+        } catch (ValidationException $e) {
+            throw $e;
         } catch (Exception $e) {
 
             return response()->json([
@@ -120,9 +137,7 @@ class PesananController extends Controller
     {
         try {
 
-            $pesanan = Pesanan::find($id);
-
-            if (! $pesanan) {
+            if (! Pesanan::whereKey($id)->exists()) {
 
                 return response()->json([
                     'status'  => false,
@@ -140,21 +155,36 @@ class PesananController extends Controller
                 'items.*.jumlah'    => 'required|integer|min:1',
             ]);
 
-            $pesanan->id_pelanggan = $validated['id_pelanggan'];
-            $pesanan->tanggal = $validated['tanggal'];
-            $pesanan->status = $validated['status'] ?? $pesanan->status;
+            $pesanan = DB::transaction(function () use ($id, $validated) {
+                $pesanan = Pesanan::with('produk')->whereKey($id)->lockForUpdate()->firstOrFail();
+                $produkLama = $pesanan->produk->keyBy('id');
 
-            $pesanan->save();
+                foreach ($produkLama as $produkModel) {
+                    $produkModel->lockForUpdate()->increment('stok', $produkModel->pivot->jumlah);
+                }
 
-            // Siapkan data produk dan jumlah
-            $produk = [];
+                $produk = [];
+                foreach ($validated['items'] as $item) {
+                    $produkModel = Produk::whereKey($item['id_produk'])->lockForUpdate()->first();
 
-            foreach ($validated['items'] as $item) {
-                $produk[$item['id_produk']] = ['jumlah' => $item['jumlah']];
-            }
+                    if ($produkModel->stok < $item['jumlah']) {
+                        throw ValidationException::withMessages([
+                            'items' => "Stok produk {$produkModel->nama_barang} tidak mencukupi.",
+                        ]);
+                    }
 
-            // SYNC
-            $pesanan->produk()->sync($produk);
+                    $produkModel->decrement('stok', $item['jumlah']);
+                    $produk[$item['id_produk']] = ['jumlah' => $item['jumlah']];
+                }
+
+                $pesanan->id_pelanggan = $validated['id_pelanggan'];
+                $pesanan->tanggal = $validated['tanggal'];
+                $pesanan->status = $validated['status'] ?? $pesanan->status;
+                $pesanan->save();
+                $pesanan->produk()->sync($produk);
+
+                return $pesanan;
+            });
 
             return response()->json([
                 'status'  => true,
@@ -165,6 +195,8 @@ class PesananController extends Controller
                 ),
             ]);
 
+        } catch (ValidationException $e) {
+            throw $e;
         } catch (Exception $e) {
 
             return response()->json([
@@ -190,16 +222,22 @@ class PesananController extends Controller
 
             }
 
-            // DETACH
-            $pesanan->produk()->detach();
-
-            $pesanan->delete();
+            DB::transaction(function () use ($pesanan) {
+                $pesanan->load('produk');
+                foreach ($pesanan->produk as $produkModel) {
+                    $produkModel->lockForUpdate()->increment('stok', $produkModel->pivot->jumlah);
+                }
+                $pesanan->produk()->detach();
+                $pesanan->delete();
+            });
 
             return response()->json([
                 'status'  => true,
                 'message' => 'Pesanan berhasil dihapus.',
             ]);
 
+        } catch (ValidationException $e) {
+            throw $e;
         } catch (Exception $e) {
 
             return response()->json([

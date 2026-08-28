@@ -2,9 +2,17 @@
 import { ref, onMounted } from 'vue'
 import PublicLayout from '../component/PublicLayout.vue'
 import api from '../utils/api'
+import { addToCart } from '../utils/cart'
 
 const produks = ref([])
 const loading = ref(true)
+const addedProductId = ref(null)
+
+const handleAddToCart = (produk) => {
+  addToCart(produk)
+  addedProductId.value = produk.id
+  window.setTimeout(() => { addedProductId.value = null }, 1800)
+}
 
 onMounted(async () => {
   try {
@@ -115,6 +123,9 @@ onMounted(async () => {
             >
               Detail
             </router-link>
+            <button @click="handleAddToCart(produk)" class="btn btn-primary w-100" style="margin-top: 0.5rem;" :disabled="produk.stok === 0">
+              {{ addedProductId === produk.id ? 'Ditambahkan' : (produk.stok === 0 ? 'Stok Habis' : 'Tambah ke Keranjang') }}
+            </button>
           </div>
         </div>
       </div>

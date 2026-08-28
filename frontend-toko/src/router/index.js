@@ -8,6 +8,7 @@ import ProdukAdminView from '../views/ProdukAdminView.vue'
 import KategoriAdminView from '../views/KategoriAdminView.vue'
 import PelangganAdminView from '../views/PelangganAdminView.vue'
 import PesananAdminView from '../views/PesananAdminView.vue'
+import CartView from '../views/CartView.vue'
 
 const router = createRouter({
     history: createWebHistory(import.meta.env.BASE_URL),
@@ -15,6 +16,7 @@ const router = createRouter({
         { path: '/', name: 'home', component: HomeView },
         { path: '/produk', name: 'produk', component: ProdukView },
         { path: '/detail-produk/:id', name: 'detail-produk', component: DetailProduk },
+        { path: '/keranjang', name: 'keranjang', component: CartView },
         { path: '/login', name: 'login', component: LoginView },
         {
             path: '/admin',

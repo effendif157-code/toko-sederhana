@@ -1,15 +1,24 @@
 <script setup>
 import { RouterLink, useRouter } from 'vue-router'
-import { ref, onMounted } from 'vue'
+import { ref, onMounted, onUnmounted } from 'vue'
+import { getCartCount } from '../utils/cart'
 
 const router = useRouter()
 const isLoggedIn = ref(false)
+const cartCount = ref(getCartCount())
+
+const refreshCart = () => {
+  cartCount.value = getCartCount()
+}
 
 onMounted(() => {
   if (localStorage.getItem('token')) {
     isLoggedIn.value = true
   }
+  window.addEventListener('cart-updated', refreshCart)
 })
+
+onUnmounted(() => window.removeEventListener('cart-updated', refreshCart))
 
 const logout = () => {
   localStorage.removeItem('token')
@@ -30,6 +39,7 @@ const logout = () => {
         <nav class="nav-links d-flex gap-4">
           <RouterLink to="/">Beranda</RouterLink>
           <RouterLink to="/produk">Produk</RouterLink>
+          <RouterLink to="/keranjang" class="cart-link">Keranjang <span v-if="cartCount" class="cart-badge">{{ cartCount }}</span></RouterLink>
         </nav>
 
         <div class="nav-actions">
@@ -92,5 +102,23 @@ const logout = () => {
 .footer {
   margin-top: 4rem;
   padding: 2rem 0;
+}
+
+.cart-link {
+  position: relative;
+}
+
+.cart-badge {
+  display: inline-flex;
+  min-width: 1.25rem;
+  height: 1.25rem;
+  align-items: center;
+  justify-content: center;
+  padding: 0 0.25rem;
+  border-radius: 999px;
+  background: var(--secondary-color);
+  color: white;
+  font-size: 0.7rem;
+  font-weight: 700;
 }
 </style>
